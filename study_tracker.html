@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Streak Tracker</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #0f0c29;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    min-height: 100vh;
+    color: #fff;
+    padding: 20px;
+  }
+
+  .container { max-width: 900px; margin: 0 auto; }
+
+  /* HEADER */
+  header { text-align: center; margin-bottom: 28px; }
+  header h1 { font-size: 2.2rem; font-weight: 700; letter-spacing: 1px; }
+  header h1 span { color: #f9c74f; }
+  header p { color: #aaa; margin-top: 4px; font-size: 0.95rem; }
+
+  /* STATS BAR */
+  .stats {
+    display: flex; gap: 14px; justify-content: center;
+    flex-wrap: wrap; margin-bottom: 26px;
+  }
+  .stat-card {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px;
+    padding: 14px 22px;
+    text-align: center;
+    min-width: 120px;
+    backdrop-filter: blur(6px);
+  }
+  .stat-card .val { font-size: 2rem; font-weight: 700; }
+  .stat-card .lbl { font-size: 0.75rem; color: #bbb; margin-top: 2px; letter-spacing: 0.5px; text-transform: uppercase; }
+  .stat-card.streak .val { color: #f9c74f; }
+  .stat-card.done .val { color: #43e97b; }
+  .stat-card.missed .val { color: #f72585; }
+  .stat-card.pct .val { color: #4cc9f0; }
+
+  /* MONTH NAV */
+  .month-nav {
+    display: flex; align-items: center; justify-content: center;
+    gap: 16px; margin-bottom: 16px;
+  }
+  .month-nav button {
+    background: rgba(255,255,255,0.1);
+    border: none; color: #fff; font-size: 1.2rem;
+    width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+    transition: background 0.2s;
+  }
+  .month-nav button:hover { background: rgba(255,255,255,0.25); }
+  .month-nav h2 { font-size: 1.3rem; min-width: 200px; text-align: center; }
+
+  /* CALENDAR GRID */
+  .calendar { background: rgba(255,255,255,0.05); border-radius: 18px; padding: 18px; backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.1); }
+
+  .day-names {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    margin-bottom: 8px;
+  }
+  .day-names span {
+    text-align: center; font-size: 0.72rem; text-transform: uppercase;
+    letter-spacing: 1px; color: #888; padding: 4px 0;
+  }
+
+  .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; }
+
+  .day-cell {
+    aspect-ratio: 1;
+    border-radius: 12px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    cursor: pointer;
+    border: 2px solid transparent;
+    position: relative;
+    transition: transform 0.15s, border-color 0.2s, background 0.2s;
+    background: rgba(255,255,255,0.06);
+    user-select: none;
+    min-height: 52px;
+  }
+  .day-cell:hover { transform: scale(1.07); border-color: rgba(255,255,255,0.3); }
+  .day-cell.empty { background: transparent; cursor: default; pointer-events: none; }
+  .day-cell .num { font-size: 0.88rem; font-weight: 600; }
+  .day-cell .chk { font-size: 1.1rem; margin-top: 1px; }
+
+  /* States */
+  .day-cell.studied {
+    background: linear-gradient(135deg, #43e97b, #38f9d7);
+    border-color: #43e97b;
+    color: #0a2e1e;
+    box-shadow: 0 0 14px rgba(67,233,123,0.45);
+  }
+  .day-cell.missed {
+    background: linear-gradient(135deg, #f72585, #b5179e);
+    border-color: #f72585;
+    color: #fff;
+    box-shadow: 0 0 10px rgba(247,37,133,0.35);
+  }
+  .day-cell.today {
+    border-color: #f9c74f;
+  }
+  .day-cell.future {
+    opacity: 0.4; cursor: not-allowed; pointer-events: none;
+  }
+
+  /* Streak flame indicator */
+  .flame {
+    position: absolute; top: -6px; right: -4px;
+    font-size: 0.85rem; display: none;
+  }
+  .day-cell.studied .flame { display: block; }
+
+  /* MOTIVATIONAL QUOTE */
+  .quote-box {
+    margin-top: 22px;
+    background: rgba(249,199,79,0.1);
+    border-left: 4px solid #f9c74f;
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-style: italic;
+    color: #f0e6c0;
+    font-size: 0.92rem;
+  }
+
+  /* TODAY BUTTON */
+  .actions { display: flex; justify-content: center; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+  .btn {
+    padding: 10px 24px; border-radius: 30px; border: none;
+    cursor: pointer; font-size: 0.9rem; font-weight: 600;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
+  .btn-today { background: linear-gradient(135deg, #f9c74f, #f8961e); color: #1a1a2e; }
+  .btn-reset { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+
+  /* LEGEND */
+  .legend {
+    display: flex; gap: 18px; justify-content: center;
+    margin-top: 18px; flex-wrap: wrap;
+  }
+  .legend-item { display: flex; align-items: center; gap: 7px; font-size: 0.82rem; color: #bbb; }
+  .legend-dot { width: 14px; height: 14px; border-radius: 4px; }
+  .l-studied { background: linear-gradient(135deg,#43e97b,#38f9d7); }
+  .l-missed  { background: linear-gradient(135deg,#f72585,#b5179e); }
+  .l-today   { border: 2px solid #f9c74f; background: rgba(255,255,255,0.06); }
+  .l-none    { background: rgba(255,255,255,0.06); }
+
+  @media(max-width:480px){
+    header h1 { font-size: 1.5rem; }
+    .day-cell { min-height: 38px; border-radius: 8px; }
+    .day-cell .num { font-size: 0.75rem; }
+    .day-cell .chk { font-size: 0.9rem; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>📚 Study <span>Streak</span> Tracker</h1>
+    <p>Check the box each day you study — keep the streak alive!</p>
+  </header>
+
+  <!-- STATS -->
+  <div class="stats">
+    <div class="stat-card streak"><div class="val" id="streakVal">0</div><div class="lbl">🔥 Current Streak</div></div>
+    <div class="stat-card streak"><div class="val" id="bestVal">0</div><div class="lbl">🏆 Best Streak</div></div>
+    <div class="stat-card done"><div class="val" id="doneVal">0</div><div class="lbl">✅ Days Studied</div></div>
+    <div class="stat-card missed"><div class="val" id="missedVal">0</div><div class="lbl">❌ Days Missed</div></div>
+    <div class="stat-card pct"><div class="val" id="pctVal">—</div><div class="lbl">📊 Success Rate</div></div>
+  </div>
+
+  <!-- MONTH NAV -->
+  <div class="month-nav">
+    <button id="prevBtn">&#8249;</button>
+    <h2 id="monthLabel"></h2>
+    <button id="nextBtn">&#8250;</button>
+  </div>
+
+  <!-- CALENDAR -->
+  <div class="calendar">
+    <div class="day-names">
+      <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span>
+      <span>Thu</span><span>Fri</span><span>Sat</span>
+    </div>
+    <div class="days-grid" id="daysGrid"></div>
+  </div>
+
+  <!-- ACTIONS -->
+  <div class="actions">
+    <button class="btn btn-today" onclick="goToday()">📅 Go to Today</button>
+    <button class="btn btn-reset" onclick="confirmReset()">🗑 Reset All Data</button>
+  </div>
+
+  <!-- LEGEND -->
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot l-studied"></div> Studied</div>
+    <div class="legend-item"><div class="legend-dot l-missed"></div> Missed</div>
+    <div class="legend-item"><div class="legend-dot l-today"></div> Today</div>
+    <div class="legend-item"><div class="legend-dot l-none"></div> Upcoming</div>
+  </div>
+
+  <!-- QUOTE -->
+  <div class="quote-box" id="quoteBox"></div>
+
+</div>
+
+<script>
+const QUOTES = [
+  "\"The secret of getting ahead is getting started.\" — Mark Twain",
+  "\"An investment in knowledge pays the best interest.\" — Benjamin Franklin",
+  "\"Study hard what interests you the most in the most undisciplined, irreverent and original manner possible.\" — R. Feynman",
+  "\"Education is the passport to the future.\" — Malcolm X",
+  "\"The more that you read, the more things you will know.\" — Dr. Seuss",
+  "\"Small daily improvements are the key to staggering long-term results.\"",
+  "\"Believe in yourself and all that you are.\"",
+  "\"Every day is a new chance to learn something amazing.\"",
+  "\"Consistency is more important than perfection.\"",
+  "\"You don't have to be great to start, but you have to start to be great.\""
+];
+
+let data = JSON.parse(localStorage.getItem('studyTracker') || '{}');
+// data keys: "YYYY-MM-DD" → "studied" | "missed"
+
+const today = new Date();
+let viewYear = today.getFullYear();
+let viewMonth = today.getMonth(); // 0-based
+
+function saveData() { localStorage.setItem('studyTracker', JSON.stringify(data)); }
+
+function keyFor(y, m, d) {
+  return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+
+function isToday(y, m, d) {
+  return y === today.getFullYear() && m === today.getMonth() && d === today.getDate();
+}
+
+function isPast(y, m, d) {
+  const cell = new Date(y, m, d);
+  const tod  = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return cell < tod;
+}
+
+function renderCalendar() {
+  const grid = document.getElementById('daysGrid');
+  grid.innerHTML = '';
+
+  const firstDay = new Date(viewYear, viewMonth, 1).getDay(); // 0=Sun
+  const daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
+
+  // blank cells
+  for (let i = 0; i < firstDay; i++) {
+    const empty = document.createElement('div');
+    empty.className = 'day-cell empty';
+    grid.appendChild(empty);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = keyFor(viewYear, viewMonth, d);
+    const state = data[key]; // undefined / "studied" / "missed"
+    const past = isPast(viewYear, viewMonth, d);
+    const tod  = isToday(viewYear, viewMonth, d);
+    const future = !past && !tod;
+
+    const cell = document.createElement('div');
+    cell.className = 'day-cell';
+
+    if (state === 'studied') cell.classList.add('studied');
+    else if (state === 'missed') cell.classList.add('missed');
+
+    if (tod)    cell.classList.add('today');
+    if (future) cell.classList.add('future');
+
+    cell.innerHTML = `
+      <div class="num">${d}</div>
+      <div class="chk">${state === 'studied' ? '✅' : state === 'missed' ? '❌' : (past || tod) ? '○' : ''}</div>
+      <span class="flame">🔥</span>
+    `;
+
+    if (!future) {
+      cell.addEventListener('click', () => toggleDay(key));
+    }
+
+    grid.appendChild(cell);
+  }
+
+  const months = ['January','February','March','April','May','June',
+                  'July','August','September','October','November','December'];
+  document.getElementById('monthLabel').textContent = `${months[viewMonth]} ${viewYear}`;
+
+  updateStats();
+  showQuote();
+}
+
+function toggleDay(key) {
+  const cur = data[key];
+  if (!cur)            data[key] = 'studied';
+  else if (cur === 'studied') data[key] = 'missed';
+  else                 delete data[key];
+  saveData();
+  renderCalendar();
+}
+
+function computeStreak() {
+  // walk backwards from today
+  let streak = 0;
+  let cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  while (true) {
+    const k = `${cursor.getFullYear()}-${String(cursor.getMonth()+1).padStart(2,'0')}-${String(cursor.getDate()).padStart(2,'0')}`;
+    if (data[k] === 'studied') { streak++; cursor.setDate(cursor.getDate()-1); }
+    else break;
+  }
+  return streak;
+}
+
+function computeBestStreak() {
+  const keys = Object.keys(data).filter(k => data[k] === 'studied').sort();
+  if (!keys.length) return 0;
+  let best = 1, cur = 1;
+  for (let i = 1; i < keys.length; i++) {
+    const prev = new Date(keys[i-1]);
+    const curr = new Date(keys[i]);
+    const diff = (curr - prev) / 86400000;
+    if (diff === 1) { cur++; best = Math.max(best, cur); }
+    else cur = 1;
+  }
+  return best;
+}
+
+function updateStats() {
+  const studied = Object.values(data).filter(v => v === 'studied').length;
+  const missed  = Object.values(data).filter(v => v === 'missed').length;
+  const total   = studied + missed;
+  const pct     = total ? Math.round(studied / total * 100) + '%' : '—';
+  const streak  = computeStreak();
+  const best    = computeBestStreak();
+
+  document.getElementById('doneVal').textContent   = studied;
+  document.getElementById('missedVal').textContent = missed;
+  document.getElementById('pctVal').textContent    = pct;
+  document.getElementById('streakVal').textContent = streak;
+  document.getElementById('bestVal').textContent   = best;
+}
+
+function showQuote() {
+  const day = today.getDate() + today.getMonth();
+  document.getElementById('quoteBox').textContent = QUOTES[day % QUOTES.length];
+}
+
+function goToday() {
+  viewYear  = today.getFullYear();
+  viewMonth = today.getMonth();
+  renderCalendar();
+}
+
+function confirmReset() {
+  if (confirm('Reset ALL study data? This cannot be undone.')) {
+    data = {};
+    saveData();
+    renderCalendar();
+  }
+}
+
+document.getElementById('prevBtn').addEventListener('click', () => {
+  viewMonth--;
+  if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+  renderCalendar();
+});
+document.getElementById('nextBtn').addEventListener('click', () => {
+  viewMonth++;
+  if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+  renderCalendar();
+});
+
+renderCalendar();
+</script>
+</body>
+</html>
